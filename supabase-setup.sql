@@ -16,15 +16,16 @@ create table public.profiles (
 create table public.cabins (
   id serial primary key,
   name text not null,
-  description text
+  description text,
+  seats integer not null default 4
 );
 
 -- Seed cabins
-insert into public.cabins (name, description) values
-  ('Cabin 1', 'Ground floor meeting room'),
-  ('Cabin 2', 'Ground floor meeting room'),
-  ('Cabin 3', 'First floor meeting room'),
-  ('Cabin 4', 'First floor meeting room');
+insert into public.cabins (name, description, seats) values
+  ('Cabin 1', 'Ground floor meeting room', 6),
+  ('Cabin 2', 'Ground floor meeting room', 4),
+  ('Cabin 3', 'First floor meeting room', 6),
+  ('Cabin 4', 'First floor meeting room', 3);
 
 -- 3. BOOKINGS TABLE
 create table public.bookings (
@@ -159,6 +160,16 @@ create policy "Cancel own or admin cancels any"
 create index bookings_cabin_time_idx on public.bookings(cabin_id, start_time, end_time);
 create index bookings_status_idx on public.bookings(status);
 create index bookings_booked_by_idx on public.bookings(booked_by);
+
+-- ============================================
+-- MIGRATION (run this instead if cabins/bookings tables already exist):
+--
+-- alter table public.cabins add column if not exists seats integer not null default 4;
+-- update public.cabins set seats = 6 where name = 'Cabin 1';
+-- update public.cabins set seats = 4 where name = 'Cabin 2';
+-- update public.cabins set seats = 6 where name = 'Cabin 3';
+-- update public.cabins set seats = 3 where name = 'Cabin 4';
+-- ============================================
 
 -- ============================================
 -- AFTER RUNNING THIS FILE:

@@ -170,6 +170,12 @@
       color: var(--text);
     }
 
+    .cabin-seats {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
     .cabin-status {
       display: flex;
       align-items: center;
@@ -337,6 +343,14 @@
       border-right: 1px solid var(--border);
     }
 
+    .grid-header-cell .cabin-header-seats {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
     .grid-header-cell:first-child {
       background: var(--blue-light);
       color: var(--muted);
@@ -372,13 +386,14 @@
       border-right: 1px solid var(--border);
       padding: 4px;
       position: relative;
-      cursor: pointer;
       transition: background 0.15s;
     }
 
     .slot-cell:last-child { border-right: none; }
 
-    .slot-cell.free:hover { background: #e8f5e9; }
+    .slot-cell.free {
+      background: var(--slot-free);
+    }
 
     .slot-cell.booked {
       cursor: default;
@@ -432,11 +447,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #c8c8d8;
-      font-size: 20px;
+      color: var(--success);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
     }
-
-    .slot-cell.free:hover .slot-free-hint { color: #88aacc; }
 
     /* LEGEND */
     .legend {
@@ -744,13 +759,7 @@
 
     <!-- GRID -->
     <div class="grid-wrapper" id="grid-wrapper">
-      <div class="grid-header">
-        <div class="grid-header-cell">Time</div>
-        <div class="grid-header-cell">Cabin 1</div>
-        <div class="grid-header-cell">Cabin 2</div>
-        <div class="grid-header-cell">Cabin 3</div>
-        <div class="grid-header-cell">Cabin 4</div>
-      </div>
+      <div class="grid-header" id="grid-header"></div>
       <div class="grid-body" id="grid-body">
         <div style="text-align:center;padding:48px;color:#aaa;">Loading schedule…</div>
       </div>
@@ -886,6 +895,7 @@
 
   const HOURS = [9,10,11,12,13,14,15,16,17,18]; // 9am–6pm (last slot starts at 6pm, ends 7pm)
   const CABINS = ['Cabin 1','Cabin 2','Cabin 3','Cabin 4'];
+  const CABIN_SEATS = [6, 4, 6, 3]; // seats per cabin, index-aligned with CABINS
 
   let currentUser = null;
   let currentProfile = null;
@@ -913,12 +923,6 @@
   function isToday(d) {
     const t = new Date();
     return d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
-  }
-
-  function isPast(d) {
-    const today = new Date(); today.setHours(0,0,0,0);
-    const cmp = new Date(d); cmp.setHours(0,0,0,0);
-    return cmp < today;
   }
 
   function dateKey(d) {
@@ -974,7 +978,7 @@
 
       html += `<div class="cabin-card">
         <div class="cabin-card-head">
-          <h3>${escapeHtml(name)}</h3>
+          <h3>${escapeHtml(name)} <span class="cabin-seats">· ${CABIN_SEATS[idx]} seater</span></h3>
           <div class="cabin-status ${statusClass}"><span class="dot"></span>${statusLabel}</div>
         </div>
         <div class="cabin-card-sub">${subLabel}</div>
@@ -1074,6 +1078,15 @@
   }
 
   // ── SCHEDULE TAB ──
+  function renderGridHeader() {
+    const header = document.getElementById('grid-header');
+    let html = '<div class="grid-header-cell">Time</div>';
+    CABINS.forEach((name, idx) => {
+      html += `<div class="grid-header-cell">${escapeHtml(name)}<span class="cabin-header-seats">${CABIN_SEATS[idx]} seater</span></div>`;
+    });
+    header.innerHTML = html;
+  }
+
   function updateDateDisplay() {
     document.getElementById('day-name').textContent = DAYS[currentDate.getDay()];
     document.getElementById('full-date').textContent =
@@ -1134,9 +1147,6 @@
       return;
     }
 
-    const canBook = currentProfile?.role === 'booker' || currentProfile?.role === 'admin';
-    const past = isPast(currentDate);
-
     let html = '';
     for (const hour of HOURS) {
       html += `<div class="grid-row">`;
@@ -1167,10 +1177,8 @@
             </div>
           </div>`;
         } else {
-          const clickable = canBook && !past;
-          const action = clickable ? `onclick="openBookModal(${c}, ${hour})"` : '';
-          html += `<div class="slot-cell free" ${action}>
-            <div class="slot-free-hint">${clickable ? '+' : ''}</div>
+          html += `<div class="slot-cell free">
+            <div class="slot-free-hint">Available</div>
           </div>`;
         }
       }
@@ -1184,28 +1192,6 @@
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
   function unescape(s) { return s.replace(/\\'/g, "'"); }
-
-  // BOOK MODAL (from schedule grid click)
-  function openBookModal(cabinIdx, hour) {
-    pendingSlot = { cabinIdx, hour };
-    selectedDuration = 1;
-
-    document.getElementById('book-modal-title').textContent = `Book ${CABINS[cabinIdx]}`;
-    document.getElementById('book-modal-sub').textContent =
-      `${CABINS[cabinIdx]} · ${DAYS[currentDate.getDay()]}, ${currentDate.getDate()} ${MONTHS[currentDate.getMonth()]}`;
-    document.getElementById('bm-reason').value = '';
-    document.querySelectorAll('.duration-pill').forEach(p => p.classList.toggle('active', p.dataset.duration === '1'));
-
-    const dateInput = document.getElementById('bm-date');
-    dateInput.min = dateKey(new Date());
-    dateInput.value = dateKey(currentDate);
-    dateInput.onchange = populateTimeOptions;
-
-    populateTimeOptions();
-    document.getElementById('bm-time').value = String(hour);
-
-    document.getElementById('book-modal').classList.add('open');
-  }
 
   // CANCEL MODAL
   function openCancelModal(bookingId, cabinNo, name, reason, startTime, endTime) {
@@ -1355,6 +1341,7 @@
       document.getElementById('no-rights-banner').style.display = 'block';
     }
 
+    renderGridHeader();
     updateDateDisplay();
     renderCabinCards();
 
