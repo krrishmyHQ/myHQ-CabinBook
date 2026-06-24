@@ -718,6 +718,7 @@
   <div class="nav-right">
     <span class="nav-user" id="nav-user-name">Loading…</span>
     <span class="nav-role-badge" id="nav-role-badge">viewer</span>
+    <button class="btn-logout" onclick="openModal('password-modal')">Change Password</button>
     <button class="btn-logout" onclick="logout()">Sign Out</button>
   </div>
 </nav>
@@ -878,6 +879,27 @@
     </div>
     <div class="modal-actions">
       <button class="btn-primary" onclick="closeModal('view-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHANGE PASSWORD MODAL -->
+<div class="modal-overlay" id="password-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('password-modal')">&times;</button>
+    <h2>Change Password</h2>
+    <p class="modal-sub">Choose a new password for your account.</p>
+    <div class="form-group">
+      <label>New Password</label>
+      <input type="password" id="pw-new" placeholder="Min 8 characters" minlength="8" />
+    </div>
+    <div class="form-group">
+      <label>Confirm New Password</label>
+      <input type="password" id="pw-confirm" placeholder="Re-enter new password" minlength="8" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('password-modal')">Cancel</button>
+      <button class="btn-primary" id="pw-confirm-btn" onclick="confirmPasswordChange()">Update Password</button>
     </div>
   </div>
 </div>
@@ -1242,8 +1264,36 @@
     return `${hr}:${String(m).padStart(2,'0')} ${ampm}`;
   }
 
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+  }
+
   function closeModal(id) {
     document.getElementById(id).classList.remove('open');
+  }
+
+  async function confirmPasswordChange() {
+    const newPw = document.getElementById('pw-new').value;
+    const confirmPw = document.getElementById('pw-confirm').value;
+
+    if (newPw.length < 8) { showToast('Password must be at least 8 characters.', 'error'); return; }
+    if (newPw !== confirmPw) { showToast('Passwords do not match.', 'error'); return; }
+
+    const btn = document.getElementById('pw-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Updating…';
+
+    const { error } = await sb.auth.updateUser({ password: newPw });
+
+    btn.disabled = false; btn.textContent = 'Update Password';
+
+    if (error) {
+      showToast(error.message || 'Could not update password.', 'error');
+    } else {
+      document.getElementById('pw-new').value = '';
+      document.getElementById('pw-confirm').value = '';
+      closeModal('password-modal');
+      showToast('Password updated successfully!', 'success');
+    }
   }
 
   document.querySelectorAll('.modal-overlay').forEach(el => {
