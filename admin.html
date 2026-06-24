@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>myHQ CabinBook — Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue: #1e22aa;
+      --blue-dark: #16198a;
+      --blue-light: #e8e9f8;
+      --text: #1a1a2e;
+      --muted: #6b7280;
+      --border: #e0e0f0;
+      --white: #ffffff;
+      --error: #dc2626;
+      --success: #16a34a;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #f5f5fb;
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    nav {
+      height: 64px;
+      background: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(30,34,170,0.2);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: white;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .nav-logo span { font-weight: 300; opacity: 0.8; }
+
+    .admin-badge {
+      background: #fbbf24;
+      color: #1a1a2e;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+
+    .btn-nav {
+      background: rgba(255,255,255,0.15);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-nav:hover { background: rgba(255,255,255,0.25); }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px;
+    }
+
+    /* STATS */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: white;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(30,34,170,0.06);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* SECTION CARDS */
+    .section-card {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(30,34,170,0.06);
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* TABLE */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead th {
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      background: #fafafa;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      font-size: 13px;
+      border-bottom: 1px solid #f0f0f8;
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #fafafe; }
+
+    .status-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .status-active { background: #dcfce7; color: #16a34a; }
+    .status-cancelled { background: #fee2e2; color: #dc2626; }
+
+    .role-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .role-admin { background: #fef9c3; color: #854d0e; }
+    .role-booker { background: var(--blue-light); color: var(--blue); }
+    .role-viewer { background: #f3f4f6; color: var(--muted); }
+
+    .btn-sm {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+
+    .btn-cancel-sm { background: #fee2e2; color: #dc2626; }
+    .btn-cancel-sm:hover { background: #fecaca; }
+
+    .btn-primary-sm { background: var(--blue); color: white; }
+    .btn-primary-sm:hover { background: var(--blue-dark); }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 20px;
+      padding: 32px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.15);
+      animation: slideUp 0.2s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .modal .modal-sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+
+    .form-group { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    select, textarea, input[type="text"], input[type="date"] {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      background: white;
+    }
+
+    select:focus, textarea:focus, input:focus { border-color: var(--blue); }
+    textarea { resize: vertical; min-height: 70px; }
+
+    .modal-actions { display: flex; gap: 10px; margin-top: 8px; }
+
+    .btn-primary {
+      flex: 1;
+      padding: 12px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--blue-dark); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      padding: 12px 20px;
+      background: white;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #f5f5f5; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--text);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 999;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: #16a34a; }
+    .toast.error { background: var(--error); }
+
+    .filter-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .filter-row select, .filter-row input {
+      width: auto;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 768px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      table { font-size: 12px; }
+      thead th, tbody td { padding: 10px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    🏢 myHQ <span>CabinBook</span>
+    <span class="admin-badge">Admin</span>
+  </div>
+  <div class="nav-right">
+    <a href="app.html" class="btn-nav">View Grid</a>
+    <button class="btn-nav" onclick="logout()">Sign Out</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Today's Bookings</div>
+      <div class="stat-value" id="stat-today">—</div>
+      <div class="stat-sub">active bookings</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Users</div>
+      <div class="stat-value" id="stat-users">—</div>
+      <div class="stat-sub">with access</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Bookers</div>
+      <div class="stat-value" id="stat-bookers">—</div>
+      <div class="stat-sub">can make bookings</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">This Week</div>
+      <div class="stat-value" id="stat-week">—</div>
+      <div class="stat-sub">total bookings</div>
+    </div>
+  </div>
+
+  <!-- BOOK ON BEHALF -->
+  <div class="section-card">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Book on Behalf</div>
+        <div class="section-sub">Make a cabin booking for a team member</div>
+      </div>
+      <button class="btn-primary-sm btn-sm" onclick="openBookBehalfModal()">+ New Booking</button>
+    </div>
+  </div>
+
+  <!-- TODAY'S BOOKINGS -->
+  <div class="section-card">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Active Bookings</div>
+        <div class="section-sub">All current & upcoming bookings</div>
+      </div>
+      <div class="filter-row">
+        <select id="filter-cabin" onchange="filterBookings()">
+          <option value="">All Cabins</option>
+          <option value="1">Cabin 1</option>
+          <option value="2">Cabin 2</option>
+          <option value="3">Cabin 3</option>
+          <option value="4">Cabin 4</option>
+        </select>
+        <input type="date" id="filter-date" onchange="filterBookings()" />
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Cabin</th>
+          <th>Booked By</th>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Reason</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="bookings-table-body">
+        <tr><td colspan="6" class="empty-state">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ALL USERS -->
+  <div class="section-card">
+    <div class="section-header">
+      <div>
+        <div class="section-title">User Management</div>
+        <div class="section-sub">Change roles to grant or revoke booking access</div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Joined</th>
+          <th>Change Role</th>
+        </tr>
+      </thead>
+      <tbody id="users-table-body">
+        <tr><td colspan="5" class="empty-state">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<!-- BOOK ON BEHALF MODAL -->
+<div class="modal-overlay" id="behalf-modal">
+  <div class="modal">
+    <h2>Book on Behalf</h2>
+    <p class="modal-sub">Create a booking for a team member</p>
+    <div class="form-group">
+      <label>Team Member</label>
+      <select id="behalf-user"></select>
+    </div>
+    <div class="form-group">
+      <label>Cabin</label>
+      <select id="behalf-cabin">
+        <option value="1">Cabin 1</option>
+        <option value="2">Cabin 2</option>
+        <option value="3">Cabin 3</option>
+        <option value="4">Cabin 4</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Date</label>
+      <input type="date" id="behalf-date" />
+    </div>
+    <div class="form-group">
+      <label>Start Time</label>
+      <select id="behalf-start">
+        <option value="9">9:00 AM</option>
+        <option value="10">10:00 AM</option>
+        <option value="11">11:00 AM</option>
+        <option value="12">12:00 PM</option>
+        <option value="13">1:00 PM</option>
+        <option value="14">2:00 PM</option>
+        <option value="15">3:00 PM</option>
+        <option value="16">4:00 PM</option>
+        <option value="17">5:00 PM</option>
+        <option value="18">6:00 PM</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Duration</label>
+      <select id="behalf-duration">
+        <option value="1">1 Hour</option>
+        <option value="2">2 Hours</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Reason</label>
+      <textarea id="behalf-reason" placeholder="Reason for the booking…" maxlength="200"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('behalf-modal')">Cancel</button>
+      <button class="btn-primary" id="behalf-confirm-btn" onclick="confirmBehalfBooking()">Book Now</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── REPLACE THESE WITH YOUR SUPABASE PROJECT VALUES ──
+  const SUPABASE_URL = 'https://oqybcjysgscgzedaviux.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_wweK1pf6isJ79W5KUGiqOQ_YzvOi25p';
+  // ─────────────────────────────────────────────────────
+
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  let currentUser = null;
+  let allBookings = [];
+  let allUsers = [];
+
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  function fmt(iso) {
+    const d = new Date(iso);
+    const h = d.getHours(), m = d.getMinutes();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    return `${h%12||12}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+
+  function fmtDate(iso) {
+    const d = new Date(iso);
+    return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  }
+
+  function dateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  async function loadData() {
+    // Load active bookings (today + future)
+    const todayISO = new Date().toISOString().split('T')[0] + 'T00:00:00+05:30';
+    const [{ data: bData }, { data: uData }] = await Promise.all([
+      sb.from('bookings')
+        .select(`id, cabin_id, start_time, end_time, reason, status, created_at,
+          profiles!bookings_booked_by_fkey(id, full_name, email),
+          booked_for_profile:profiles!bookings_booked_for_fkey(full_name, email)`)
+        .eq('status', 'active')
+        .gte('start_time', todayISO)
+        .order('start_time', { ascending: true }),
+      sb.from('profiles').select('*').order('created_at', { ascending: true })
+    ]);
+
+    allBookings = bData || [];
+    allUsers = uData || [];
+
+    updateStats();
+    renderBookingsTable(allBookings);
+    renderUsersTable();
+    populateBehalfUsers();
+  }
+
+  async function loadStats() {
+    const today = new Date();
+    const todayStr = dateKey(today);
+    const todayStart = `${todayStr}T00:00:00+05:30`;
+    const todayEnd = `${todayStr}T23:59:59+05:30`;
+
+    // Week range
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    const [{ count: todayCount }, { count: weekCount }] = await Promise.all([
+      sb.from('bookings').select('id', { count: 'exact', head: true })
+        .eq('status', 'active').gte('start_time', todayStart).lte('start_time', todayEnd),
+      sb.from('bookings').select('id', { count: 'exact', head: true })
+        .eq('status', 'active')
+        .gte('start_time', `${dateKey(monday)}T00:00:00+05:30`)
+        .lte('start_time', `${dateKey(sunday)}T23:59:59+05:30`)
+    ]);
+
+    document.getElementById('stat-today').textContent = todayCount ?? 0;
+    document.getElementById('stat-week').textContent = weekCount ?? 0;
+  }
+
+  function updateStats() {
+    document.getElementById('stat-users').textContent = allUsers.length;
+    document.getElementById('stat-bookers').textContent =
+      allUsers.filter(u => u.role === 'booker' || u.role === 'admin').length;
+    loadStats();
+  }
+
+  function renderBookingsTable(bookings) {
+    const tbody = document.getElementById('bookings-table-body');
+    if (!bookings.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No active bookings found.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = bookings.map(b => {
+      const person = b.profiles?.full_name || b.profiles?.email?.split('@')[0] || '—';
+      const behalfOf = b.booked_for_profile?.full_name || '';
+      const nameCell = behalfOf ? `${person} <span style="color:var(--muted);font-size:11px;">(for ${behalfOf})</span>` : person;
+      return `<tr>
+        <td><strong>Cabin ${b.cabin_id}</strong></td>
+        <td>${nameCell}</td>
+        <td>${fmtDate(b.start_time)}</td>
+        <td>${fmt(b.start_time)} – ${fmt(b.end_time)}</td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(b.reason)}">${escapeHtml(b.reason)}</td>
+        <td><button class="btn-sm btn-cancel-sm" onclick="adminCancel('${b.id}')">Cancel</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderUsersTable() {
+    const tbody = document.getElementById('users-table-body');
+    if (!allUsers.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No users found.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = allUsers.map(u => {
+      const joined = new Date(u.created_at);
+      const joinedStr = `${joined.getDate()} ${MONTHS[joined.getMonth()]} ${joined.getFullYear()}`;
+      return `<tr>
+        <td><strong>${escapeHtml(u.full_name || '—')}</strong></td>
+        <td>${escapeHtml(u.email)}</td>
+        <td><span class="role-badge role-${u.role}">${u.role}</span></td>
+        <td>${joinedStr}</td>
+        <td>
+          <select class="role-select" onchange="changeRole('${u.id}', this.value)" style="width:auto;padding:5px 10px;font-size:12px;">
+            <option value="viewer" ${u.role==='viewer'?'selected':''}>Viewer</option>
+            <option value="booker" ${u.role==='booker'?'selected':''}>Booker</option>
+            <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>
+          </select>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  function populateBehalfUsers() {
+    const sel = document.getElementById('behalf-user');
+    sel.innerHTML = allUsers
+      .map(u => `<option value="${u.id}">${u.full_name || u.email.split('@')[0]} (${u.email})</option>`)
+      .join('');
+  }
+
+  function filterBookings() {
+    const cabinFilter = document.getElementById('filter-cabin').value;
+    const dateFilter = document.getElementById('filter-date').value;
+
+    let filtered = allBookings;
+    if (cabinFilter) filtered = filtered.filter(b => b.cabin_id === parseInt(cabinFilter));
+    if (dateFilter) {
+      filtered = filtered.filter(b => {
+        const d = new Date(b.start_time);
+        return dateKey(d) === dateFilter;
+      });
+    }
+    renderBookingsTable(filtered);
+  }
+
+  async function adminCancel(bookingId) {
+    if (!confirm('Cancel this booking?')) return;
+    const { error } = await sb.from('bookings').update({
+      status: 'cancelled',
+      cancelled_by: currentUser.id,
+      cancelled_at: new Date().toISOString()
+    }).eq('id', bookingId);
+
+    if (error) showToast('Failed to cancel booking.', 'error');
+    else { showToast('Booking cancelled.', 'success'); await loadData(); }
+  }
+
+  async function changeRole(userId, newRole) {
+    const { error } = await sb.from('profiles').update({ role: newRole }).eq('id', userId);
+    if (error) showToast('Failed to update role.', 'error');
+    else { showToast(`Role updated to ${newRole}.`, 'success'); await loadData(); }
+  }
+
+  function openBookBehalfModal() {
+    // Set today as default date
+    const today = new Date();
+    document.getElementById('behalf-date').value = dateKey(today);
+    document.getElementById('behalf-modal').classList.add('open');
+  }
+
+  async function confirmBehalfBooking() {
+    const userId = document.getElementById('behalf-user').value;
+    const cabinId = parseInt(document.getElementById('behalf-cabin').value);
+    const dateVal = document.getElementById('behalf-date').value;
+    const startHour = parseInt(document.getElementById('behalf-start').value);
+    const duration = parseInt(document.getElementById('behalf-duration').value);
+    const reason = document.getElementById('behalf-reason').value.trim();
+
+    if (!reason) { showToast('Please enter a reason.', 'error'); return; }
+    if (!dateVal) { showToast('Please select a date.', 'error'); return; }
+
+    // Weekend check
+    const chosenDate = new Date(dateVal + 'T12:00:00');
+    if (chosenDate.getDay() === 0 || chosenDate.getDay() === 6) {
+      showToast('Cannot book on weekends.', 'error'); return;
+    }
+
+    if (startHour + duration > 19) {
+      showToast('Booking would exceed 7:00 PM.', 'error'); return;
+    }
+
+    const startISO = `${dateVal}T${String(startHour).padStart(2,'0')}:00:00+05:30`;
+    const endISO = `${dateVal}T${String(startHour+duration).padStart(2,'0')}:00:00+05:30`;
+
+    const btn = document.getElementById('behalf-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Booking…';
+
+    const { error } = await sb.from('bookings').insert({
+      cabin_id: cabinId,
+      booked_by: currentUser.id,
+      booked_for: userId,
+      start_time: startISO,
+      end_time: endISO,
+      reason
+    });
+
+    btn.disabled = false; btn.textContent = 'Book Now';
+
+    if (error) showToast(error.message || 'Could not book. Slot may be taken.', 'error');
+    else {
+      closeModal('behalf-modal');
+      showToast('Booking created successfully!', 'success');
+      document.getElementById('behalf-reason').value = '';
+      await loadData();
+    }
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target === el) el.classList.remove('open');
+    });
+  });
+
+  function showToast(msg, type='') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.className = 'toast', 3000);
+  }
+
+  function escapeHtml(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  async function logout() {
+    await sb.auth.signOut();
+    window.location.href = 'index.html';
+  }
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+    currentUser = session.user;
+
+    const { data: profile } = await sb.from('profiles').select('role').eq('id', currentUser.id).single();
+    if (!profile || profile.role !== 'admin') {
+      window.location.href = 'app.html';
+      return;
+    }
+
+    // Set filter date default to today
+    document.getElementById('filter-date').value = dateKey(new Date());
+
+    await loadData();
+
+    // Real-time
+    sb.channel('admin-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, loadData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, loadData)
+      .subscribe();
+  }
+
+  init();
+</script>
+</body>
+</html>

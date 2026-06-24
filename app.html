@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>myHQ CabinBook</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue: #1e22aa;
+      --blue-dark: #16198a;
+      --blue-light: #e8e9f8;
+      --blue-mid: #c5c7f0;
+      --text: #1a1a2e;
+      --muted: #6b7280;
+      --border: #e0e0f0;
+      --white: #ffffff;
+      --success: #16a34a;
+      --error: #dc2626;
+      --warn: #d97706;
+      --slot-free: #f0fdf4;
+      --slot-booked: #eff0fc;
+      --slot-mine: #1e22aa;
+      --nav-h: 64px;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #f5f5fb;
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* NAV */
+    nav {
+      height: var(--nav-h);
+      background: var(--blue);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(30,34,170,0.2);
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: white;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .nav-logo span { font-weight: 300; opacity: 0.8; }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .nav-user {
+      color: rgba(255,255,255,0.9);
+      font-size: 13px;
+    }
+
+    .nav-role-badge {
+      background: rgba(255,255,255,0.2);
+      color: white;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-logout {
+      background: rgba(255,255,255,0.15);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-logout:hover { background: rgba(255,255,255,0.25); }
+
+    /* MAIN */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      gap: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      font-family: 'Poppins', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0 0 14px 0;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--blue); }
+
+    .tab-btn.active {
+      color: var(--blue);
+      border-bottom-color: var(--blue);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    /* CABIN CARDS */
+    .cabin-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    @media (max-width: 700px) {
+      .cabin-grid { grid-template-columns: 1fr; }
+    }
+
+    .cabin-card {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(30,34,170,0.06);
+    }
+
+    .cabin-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .cabin-card-head h3 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .cabin-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .cabin-status .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .cabin-status.available { color: var(--success); }
+    .cabin-status.available .dot { background: var(--success); }
+
+    .cabin-status.busy { color: var(--muted); }
+    .cabin-status.busy .dot { background: var(--muted); }
+
+    .cabin-card-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .btn-book-cabin {
+      width: 100%;
+      padding: 12px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-book-cabin:hover { background: var(--blue-dark); }
+    .btn-book-cabin:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* MY BOOKINGS LIST */
+    .booking-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .booking-list-item {
+      background: white;
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(30,34,170,0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .booking-list-item .bli-main { flex: 1; min-width: 200px; }
+
+    .booking-list-item .bli-cabin {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .booking-list-item .bli-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .booking-list-item .bli-reason {
+      font-size: 13px;
+      color: var(--text);
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--muted);
+    }
+
+    .empty-state h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+
+    /* DATE NAV */
+    .date-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: white;
+      border-radius: 14px;
+      padding: 14px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(30,34,170,0.06);
+    }
+
+    .date-nav-btn {
+      width: 36px;
+      height: 36px;
+      border: 1.5px solid var(--border);
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      color: var(--blue);
+    }
+    .date-nav-btn:hover { background: var(--blue-light); border-color: var(--blue); }
+    .date-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .date-display {
+      text-align: center;
+    }
+
+    .date-display .day-name {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .date-display .full-date {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .today-btn {
+      background: var(--blue-light);
+      color: var(--blue);
+      border: none;
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .today-btn:hover { background: var(--blue-mid); }
+
+    /* GRID */
+    .grid-wrapper {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(30,34,170,0.06);
+      overflow: hidden;
+    }
+
+    .grid-header {
+      display: grid;
+      grid-template-columns: 80px repeat(4, 1fr);
+      border-bottom: 2px solid var(--blue-light);
+    }
+
+    .grid-header-cell {
+      padding: 16px 12px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--blue);
+      border-right: 1px solid var(--border);
+    }
+
+    .grid-header-cell:first-child {
+      background: var(--blue-light);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .grid-header-cell:last-child { border-right: none; }
+
+    .grid-body { position: relative; }
+
+    .grid-row {
+      display: grid;
+      grid-template-columns: 80px repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .grid-row:last-child { border-bottom: none; }
+
+    .time-cell {
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      background: #fafafa;
+      border-right: 1px solid var(--border);
+      height: 64px;
+    }
+
+    .slot-cell {
+      height: 64px;
+      border-right: 1px solid var(--border);
+      padding: 4px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .slot-cell:last-child { border-right: none; }
+
+    .slot-cell.free:hover { background: #e8f5e9; }
+
+    .slot-cell.booked {
+      cursor: default;
+      background: var(--slot-booked);
+    }
+
+    .slot-cell.mine {
+      background: #eef;
+      cursor: pointer;
+    }
+
+    .slot-card {
+      height: 100%;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .slot-card.booked-other {
+      background: var(--blue);
+      color: white;
+    }
+
+    .slot-card.booked-mine {
+      background: #1e22aa;
+      color: white;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 2px var(--blue);
+    }
+
+    .slot-card .booker-name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slot-card .reason-text {
+      opacity: 0.8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slot-free-hint {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #c8c8d8;
+      font-size: 20px;
+    }
+
+    .slot-cell.free:hover .slot-free-hint { color: #88aacc; }
+
+    /* LEGEND */
+    .legend {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: #fafafa;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 20px;
+      padding: 32px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.15);
+      animation: slideUp 0.2s ease;
+      position: relative;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .modal .modal-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: white;
+      cursor: pointer;
+      font-size: 16px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .modal-close:hover { background: var(--blue-light); color: var(--blue); border-color: var(--blue); }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .form-group { margin-bottom: 16px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    select, textarea, input[type="text"], input[type="date"] {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      background: white;
+    }
+
+    select:focus, textarea:focus, input:focus { border-color: var(--blue); }
+
+    textarea { resize: vertical; min-height: 80px; }
+
+    .duration-pills {
+      display: flex;
+      gap: 8px;
+    }
+
+    .duration-pill {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: white;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .duration-pill:hover { border-color: var(--blue-mid); }
+
+    .duration-pill.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: white;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      padding: 12px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--blue-dark); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      padding: 12px 20px;
+      background: white;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-secondary:hover { background: #f5f5f5; }
+
+    .btn-danger {
+      padding: 12px 20px;
+      background: #fef2f2;
+      color: var(--error);
+      border: 1.5px solid #fecaca;
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-danger:hover { background: #fee2e2; }
+
+    .booking-info-box {
+      background: var(--blue-light);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+
+    .booking-info-box .info-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .booking-info-box .info-row:last-child { margin-bottom: 0; }
+
+    .booking-info-box .info-label { color: var(--muted); }
+    .booking-info-box .info-val { font-weight: 600; color: var(--blue); }
+
+    .weekend-notice {
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--muted);
+    }
+
+    .weekend-notice h3 { font-size: 18px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--text);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      z-index: 999;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s;
+      max-width: 320px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: #16a34a; }
+    .toast.error { background: var(--error); }
+
+    .no-booking-rights {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">myHQ <span>CabinBook</span></div>
+  <div class="nav-right">
+    <span class="nav-user" id="nav-user-name">Loading…</span>
+    <span class="nav-role-badge" id="nav-role-badge">viewer</span>
+    <button class="btn-logout" onclick="logout()">Sign Out</button>
+  </div>
+</nav>
+
+<main>
+  <div id="no-rights-banner" class="no-booking-rights" style="display:none">
+    You have <strong>view-only</strong> access. Contact your admin to get booking rights.
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-book-btn" onclick="switchTab('book')">Book a cabin</button>
+    <button class="tab-btn" id="tab-schedule-btn" onclick="switchTab('schedule')">Schedule</button>
+    <button class="tab-btn" id="tab-mybookings-btn" onclick="switchTab('mybookings')">My bookings</button>
+  </div>
+
+  <!-- BOOK A CABIN TAB -->
+  <div class="tab-panel active" id="tab-book">
+    <div class="section-title">Cabins</div>
+    <div class="cabin-grid" id="cabin-grid">
+      <div class="empty-state">Loading cabins…</div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE TAB -->
+  <div class="tab-panel" id="tab-schedule">
+    <!-- DATE BAR -->
+    <div class="date-bar">
+      <button class="date-nav-btn" id="prev-btn" onclick="changeDay(-1)">&#8592;</button>
+      <div class="date-display">
+        <div class="day-name" id="day-name">Monday</div>
+        <div class="full-date" id="full-date">22 June 2026</div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="today-btn" onclick="goToday()">Today</button>
+        <button class="date-nav-btn" id="next-btn" onclick="changeDay(1)">&#8594;</button>
+      </div>
+    </div>
+
+    <!-- GRID -->
+    <div class="grid-wrapper" id="grid-wrapper">
+      <div class="grid-header">
+        <div class="grid-header-cell">Time</div>
+        <div class="grid-header-cell">Cabin 1</div>
+        <div class="grid-header-cell">Cabin 2</div>
+        <div class="grid-header-cell">Cabin 3</div>
+        <div class="grid-header-cell">Cabin 4</div>
+      </div>
+      <div class="grid-body" id="grid-body">
+        <div style="text-align:center;padding:48px;color:#aaa;">Loading schedule…</div>
+      </div>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f0fdf4;border:1px solid #86efac;"></div>
+          <span>Available</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#1e22aa;"></div>
+          <span>Booked by others</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#1e22aa;border:2px solid white;box-shadow:0 0 0 2px #1e22aa;"></div>
+          <span>Your booking</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MY BOOKINGS TAB -->
+  <div class="tab-panel" id="tab-mybookings">
+    <div class="section-title">My bookings</div>
+    <div class="booking-list" id="my-bookings-list">
+      <div class="empty-state">Loading your bookings…</div>
+    </div>
+  </div>
+</main>
+
+<!-- BOOK MODAL -->
+<div class="modal-overlay" id="book-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('book-modal')">&times;</button>
+    <h2 id="book-modal-title">Book Cabin 1</h2>
+    <p class="modal-sub" id="book-modal-sub">Choose a date and time</p>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="bm-date" />
+      </div>
+      <div class="form-group">
+        <label>Start time</label>
+        <select id="bm-time">
+          <option value="">Choose a time</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Duration (max 2 hours)</label>
+      <div class="duration-pills">
+        <button type="button" class="duration-pill active" data-duration="1" onclick="selectDuration(1)">1 hr</button>
+        <button type="button" class="duration-pill" data-duration="2" onclick="selectDuration(2)">2 hr</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Reason for booking <span style="color:#dc2626">*</span></label>
+      <textarea id="bm-reason" placeholder="e.g. Client call, Team sync, Interview…" maxlength="200"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('book-modal')">Cancel</button>
+      <button class="btn-primary" id="book-confirm-btn" onclick="confirmBooking()">Confirm booking</button>
+    </div>
+  </div>
+</div>
+
+<!-- CANCEL MODAL -->
+<div class="modal-overlay" id="cancel-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('cancel-modal')">&times;</button>
+    <h2>Cancel Booking</h2>
+    <p class="modal-sub">Are you sure you want to cancel this booking?</p>
+    <div class="booking-info-box" id="cancel-info-box">
+      <div class="info-row">
+        <span class="info-label">Cabin</span>
+        <span class="info-val" id="cm-cabin">Cabin 1</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Time</span>
+        <span class="info-val" id="cm-time">10:00 – 11:00 AM</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Reason</span>
+        <span class="info-val" id="cm-reason">—</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('cancel-modal')">Keep booking</button>
+      <button class="btn-danger" id="cancel-confirm-btn" onclick="confirmCancel()">Yes, cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW MODAL (others' bookings) -->
+<div class="modal-overlay" id="view-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('view-modal')">&times;</button>
+    <h2>Booking Details</h2>
+    <p class="modal-sub">This slot is already booked.</p>
+    <div class="booking-info-box" id="view-info-box">
+      <div class="info-row">
+        <span class="info-label">Cabin</span>
+        <span class="info-val" id="vm-cabin">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Booked by</span>
+        <span class="info-val" id="vm-booker">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Time</span>
+        <span class="info-val" id="vm-time">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Reason</span>
+        <span class="info-val" id="vm-reason">—</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="closeModal('view-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── REPLACE THESE WITH YOUR SUPABASE PROJECT VALUES ──
+  const SUPABASE_URL = 'https://oqybcjysgscgzedaviux.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_wweK1pf6isJ79W5KUGiqOQ_YzvOi25p';
+  // ─────────────────────────────────────────────────────
+
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const HOURS = [9,10,11,12,13,14,15,16,17,18]; // 9am–6pm (last slot starts at 6pm, ends 7pm)
+  const CABINS = ['Cabin 1','Cabin 2','Cabin 3','Cabin 4'];
+
+  let currentUser = null;
+  let currentProfile = null;
+  let currentDate = new Date();
+  let bookings = [];
+  let todayBookings = []; // bookings for cabin-card availability, refreshed independently
+  let myBookings = [];
+  let pendingSlot = null;
+  let pendingCancel = null;
+  let selectedDuration = 1;
+
+  const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  function formatTime(h) {
+    if (h === 12) return '12:00 PM';
+    return h < 12 ? `${h}:00 AM` : `${h-12}:00 PM`;
+  }
+
+  function isWeekend(d) {
+    const day = d.getDay();
+    return day === 0 || day === 6;
+  }
+
+  function isToday(d) {
+    const t = new Date();
+    return d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
+  }
+
+  function isPast(d) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const cmp = new Date(d); cmp.setHours(0,0,0,0);
+    return cmp < today;
+  }
+
+  function dateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  // ── TABS ──
+  function switchTab(name) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById(`tab-${name}-btn`)?.classList.add('active') || document.getElementById('tab-book-btn').classList.add('active');
+    document.getElementById(`tab-${name}`).classList.add('active');
+
+    if (name === 'book') renderCabinCards();
+    if (name === 'schedule') loadBookings();
+    if (name === 'mybookings') loadMyBookings();
+  }
+
+  // ── BOOK A CABIN (cards) ──
+  async function renderCabinCards() {
+    const grid = document.getElementById('cabin-grid');
+    const now = new Date();
+    const dateStr = dateKey(now);
+    const start = `${dateStr}T09:00:00+05:30`;
+    const end = `${dateStr}T19:00:00+05:30`;
+
+    const { data, error } = await sb
+      .from('bookings')
+      .select('cabin_id, start_time, end_time')
+      .eq('status', 'active')
+      .gte('start_time', start)
+      .lt('end_time', end);
+
+    const active = (!error && data) ? data : [];
+    const nowTime = now.getTime();
+
+    const canBook = currentProfile?.role === 'booker' || currentProfile?.role === 'admin';
+
+    let html = '';
+    CABINS.forEach((name, idx) => {
+      const cabinId = idx + 1;
+      const ongoing = active.find(b => {
+        if (b.cabin_id !== cabinId) return false;
+        const bs = new Date(b.start_time).getTime();
+        const be = new Date(b.end_time).getTime();
+        return nowTime >= bs && nowTime < be;
+      });
+
+      const isFree = !ongoing;
+      const statusClass = isFree ? 'available' : 'busy';
+      const statusLabel = isFree ? 'Available' : 'Occupied';
+      const subLabel = isFree ? 'Free for the rest of the day' : `Busy until ${fmt(ongoing.end_time)}`;
+
+      html += `<div class="cabin-card">
+        <div class="cabin-card-head">
+          <h3>${escapeHtml(name)}</h3>
+          <div class="cabin-status ${statusClass}"><span class="dot"></span>${statusLabel}</div>
+        </div>
+        <div class="cabin-card-sub">${subLabel}</div>
+        <button class="btn-book-cabin" ${canBook ? '' : 'disabled'} onclick="openBookModalForCabin(${idx})">Book this cabin</button>
+      </div>`;
+    });
+
+    grid.innerHTML = html;
+  }
+
+  function openBookModalForCabin(cabinIdx) {
+    pendingSlot = { cabinIdx };
+    selectedDuration = 1;
+
+    document.getElementById('book-modal-title').textContent = `Book ${CABINS[cabinIdx]}`;
+    document.getElementById('book-modal-sub').textContent = 'Choose a date and time';
+    document.getElementById('bm-reason').value = '';
+
+    document.querySelectorAll('.duration-pill').forEach(p => p.classList.toggle('active', p.dataset.duration === '1'));
+
+    const dateInput = document.getElementById('bm-date');
+    const today = new Date();
+    dateInput.min = dateKey(today);
+    dateInput.value = dateKey(today);
+    dateInput.onchange = populateTimeOptions;
+
+    populateTimeOptions();
+    document.getElementById('book-modal').classList.add('open');
+  }
+
+  function populateTimeOptions() {
+    const dateInput = document.getElementById('bm-date');
+    const timeSelect = document.getElementById('bm-time');
+    const selectedDate = new Date(dateInput.value + 'T00:00:00');
+
+    timeSelect.innerHTML = '<option value="">Choose a time</option>';
+
+    if (isWeekend(selectedDate)) return;
+
+    const now = new Date();
+    const isSelectedToday = isToday(selectedDate);
+
+    HOURS.forEach(h => {
+      if (isSelectedToday && h <= now.getHours()) return;
+      const opt = document.createElement('option');
+      opt.value = h;
+      opt.textContent = formatTime(h);
+      timeSelect.appendChild(opt);
+    });
+  }
+
+  function selectDuration(d) {
+    selectedDuration = d;
+    document.querySelectorAll('.duration-pill').forEach(p => p.classList.toggle('active', Number(p.dataset.duration) === d));
+  }
+
+  async function confirmBooking() {
+    const reason = document.getElementById('bm-reason').value.trim();
+    if (!reason) { showToast('Please enter a reason for booking.', 'error'); return; }
+
+    const dateStr = document.getElementById('bm-date').value;
+    const hour = parseInt(document.getElementById('bm-time').value);
+    if (!dateStr || isNaN(hour)) { showToast('Please choose a date and time.', 'error'); return; }
+
+    const { cabinIdx } = pendingSlot;
+    const duration = selectedDuration;
+
+    if (hour + duration > 19) {
+      showToast('Booking would exceed 7:00 PM. Please choose a shorter duration.', 'error');
+      return;
+    }
+
+    const startISO = `${dateStr}T${String(hour).padStart(2,'0')}:00:00+05:30`;
+    const endHour = hour + duration;
+    const endISO = `${dateStr}T${String(endHour).padStart(2,'0')}:00:00+05:30`;
+
+    const btn = document.getElementById('book-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Booking…';
+
+    const { error } = await sb.from('bookings').insert({
+      cabin_id: cabinIdx + 1,
+      booked_by: currentUser.id,
+      start_time: startISO,
+      end_time: endISO,
+      reason
+    });
+
+    btn.disabled = false; btn.textContent = 'Confirm booking';
+
+    if (error) {
+      showToast(error.message || 'Could not book. Slot may be taken.', 'error');
+    } else {
+      closeModal('book-modal');
+      showToast('Cabin booked successfully!', 'success');
+      renderCabinCards();
+    }
+  }
+
+  // ── SCHEDULE TAB ──
+  function updateDateDisplay() {
+    document.getElementById('day-name').textContent = DAYS[currentDate.getDay()];
+    document.getElementById('full-date').textContent =
+      `${currentDate.getDate()} ${MONTHS[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+
+    const prev = document.getElementById('prev-btn');
+    const today = new Date(); today.setHours(0,0,0,0);
+    const cur = new Date(currentDate); cur.setHours(0,0,0,0);
+    prev.disabled = cur <= today;
+  }
+
+  async function loadBookings() {
+    const d = currentDate;
+    const dateStr = dateKey(d);
+    const start = `${dateStr}T09:00:00+05:30`;
+    const end = `${dateStr}T19:00:00+05:30`;
+
+    const { data, error } = await sb
+      .from('bookings')
+      .select(`
+        id, cabin_id, start_time, end_time, reason, status,
+        booked_by,
+        profiles!bookings_booked_by_fkey(full_name, email),
+        booked_for_profile:profiles!bookings_booked_for_fkey(full_name, email)
+      `)
+      .eq('status', 'active')
+      .gte('start_time', start)
+      .lt('end_time', end);
+
+    if (error) { console.error(error); bookings = []; }
+    else bookings = data || [];
+
+    renderGrid();
+  }
+
+  function getBookingForSlot(cabinIdx, hour) {
+    const d = currentDate;
+    const dateStr = dateKey(d);
+    const slotStart = new Date(`${dateStr}T${String(hour).padStart(2,'0')}:00:00+05:30`);
+    const slotEnd = new Date(slotStart.getTime() + 60*60*1000);
+
+    return bookings.find(b => {
+      if (b.cabin_id !== cabinIdx + 1) return false;
+      const bs = new Date(b.start_time);
+      const be = new Date(b.end_time);
+      return slotStart < be && slotEnd > bs;
+    });
+  }
+
+  function renderGrid() {
+    const body = document.getElementById('grid-body');
+
+    if (isWeekend(currentDate)) {
+      body.innerHTML = `<div class="weekend-notice">
+        <h3>It's the weekend</h3>
+        <p>Cabin bookings are available Monday to Friday, 9 AM – 7 PM.</p>
+      </div>`;
+      return;
+    }
+
+    const canBook = currentProfile?.role === 'booker' || currentProfile?.role === 'admin';
+    const past = isPast(currentDate);
+
+    let html = '';
+    for (const hour of HOURS) {
+      html += `<div class="grid-row">`;
+      html += `<div class="time-cell">${formatTime(hour)}</div>`;
+
+      for (let c = 0; c < 4; c++) {
+        const booking = getBookingForSlot(c, hour);
+        const isStart = booking && new Date(booking.start_time).getHours() === hour;
+
+        if (booking && !isStart) {
+          const isMine = booking.booked_by === currentUser.id;
+          html += `<div class="slot-cell booked" style="background:${isMine?'#eef':'var(--slot-booked)'}">
+            <div class="slot-card ${isMine?'booked-mine':'booked-other'}" style="opacity:0.5;font-size:10px;display:flex;align-items:center;justify-content:center;">
+              continued
+            </div>
+          </div>`;
+        } else if (booking) {
+          const isMine = booking.booked_by === currentUser.id;
+          const name = booking.profiles?.full_name || booking.profiles?.email?.split('@')[0] || 'Someone';
+          const reason = booking.reason;
+          const action = isMine
+            ? `onclick="openCancelModal('${booking.id}', ${c+1}, '${escape(name)}', '${escape(reason)}', '${booking.start_time}', '${booking.end_time}')"`
+            : `onclick="openViewModal(${c+1}, '${escape(name)}', '${escape(reason)}', '${booking.start_time}', '${booking.end_time}')"`;
+          html += `<div class="slot-cell ${isMine?'mine':'booked'}" ${action}>
+            <div class="slot-card ${isMine?'booked-mine':'booked-other'}">
+              <div class="booker-name">${escapeHtml(name)}</div>
+              <div class="reason-text">${escapeHtml(reason)}</div>
+            </div>
+          </div>`;
+        } else {
+          const clickable = canBook && !past;
+          const action = clickable ? `onclick="openBookModal(${c}, ${hour})"` : '';
+          html += `<div class="slot-cell free" ${action}>
+            <div class="slot-free-hint">${clickable ? '+' : ''}</div>
+          </div>`;
+        }
+      }
+      html += `</div>`;
+    }
+    body.innerHTML = html;
+  }
+
+  function escape(s) { return String(s).replace(/'/g, "\\'"); }
+  function escapeHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function unescape(s) { return s.replace(/\\'/g, "'"); }
+
+  // BOOK MODAL (from schedule grid click)
+  function openBookModal(cabinIdx, hour) {
+    pendingSlot = { cabinIdx, hour };
+    selectedDuration = 1;
+
+    document.getElementById('book-modal-title').textContent = `Book ${CABINS[cabinIdx]}`;
+    document.getElementById('book-modal-sub').textContent =
+      `${CABINS[cabinIdx]} · ${DAYS[currentDate.getDay()]}, ${currentDate.getDate()} ${MONTHS[currentDate.getMonth()]}`;
+    document.getElementById('bm-reason').value = '';
+    document.querySelectorAll('.duration-pill').forEach(p => p.classList.toggle('active', p.dataset.duration === '1'));
+
+    const dateInput = document.getElementById('bm-date');
+    dateInput.min = dateKey(new Date());
+    dateInput.value = dateKey(currentDate);
+    dateInput.onchange = populateTimeOptions;
+
+    populateTimeOptions();
+    document.getElementById('bm-time').value = String(hour);
+
+    document.getElementById('book-modal').classList.add('open');
+  }
+
+  // CANCEL MODAL
+  function openCancelModal(bookingId, cabinNo, name, reason, startTime, endTime) {
+    pendingCancel = bookingId;
+    document.getElementById('cm-cabin').textContent = `Cabin ${cabinNo}`;
+    document.getElementById('cm-time').textContent = `${fmt(startTime)} – ${fmt(endTime)}`;
+    document.getElementById('cm-reason').textContent = unescape(reason);
+    document.getElementById('cancel-modal').classList.add('open');
+  }
+
+  async function confirmCancel() {
+    const btn = document.getElementById('cancel-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Cancelling…';
+
+    const { error } = await sb.from('bookings').update({
+      status: 'cancelled',
+      cancelled_by: currentUser.id,
+      cancelled_at: new Date().toISOString()
+    }).eq('id', pendingCancel);
+
+    btn.disabled = false; btn.textContent = 'Yes, cancel';
+
+    if (error) {
+      showToast('Could not cancel booking. Try again.', 'error');
+    } else {
+      closeModal('cancel-modal');
+      showToast('Booking cancelled.', 'success');
+      await loadBookings();
+      await loadMyBookings();
+    }
+  }
+
+  // VIEW MODAL
+  function openViewModal(cabinNo, name, reason, startTime, endTime) {
+    document.getElementById('vm-cabin').textContent = `Cabin ${cabinNo}`;
+    document.getElementById('vm-booker').textContent = unescape(name);
+    document.getElementById('vm-time').textContent = `${fmt(startTime)} – ${fmt(endTime)}`;
+    document.getElementById('vm-reason').textContent = unescape(reason);
+    document.getElementById('view-modal').classList.add('open');
+  }
+
+  function fmt(isoString) {
+    const d = new Date(isoString);
+    const h = d.getHours();
+    const m = d.getMinutes();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const hr = h % 12 || 12;
+    return `${hr}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target === el) el.classList.remove('open');
+    });
+  });
+
+  function changeDay(delta) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const next = new Date(currentDate);
+    next.setDate(next.getDate() + delta);
+    if (delta < 0 && next < today) return;
+    currentDate = next;
+    updateDateDisplay();
+    loadBookings();
+  }
+
+  function goToday() {
+    currentDate = new Date();
+    updateDateDisplay();
+    loadBookings();
+  }
+
+  // ── MY BOOKINGS TAB ──
+  async function loadMyBookings() {
+    const list = document.getElementById('my-bookings-list');
+    const nowISO = new Date().toISOString();
+
+    const { data, error } = await sb
+      .from('bookings')
+      .select('id, cabin_id, start_time, end_time, reason, status')
+      .eq('booked_by', currentUser.id)
+      .eq('status', 'active')
+      .gte('end_time', nowISO)
+      .order('start_time', { ascending: true });
+
+    if (error || !data || data.length === 0) {
+      list.innerHTML = `<div class="empty-state">
+        <h3>No upcoming bookings</h3>
+        <p>Cabins you book will show up here.</p>
+      </div>`;
+      return;
+    }
+
+    myBookings = data;
+
+    list.innerHTML = data.map(b => {
+      const d = new Date(b.start_time);
+      const dateLabel = `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+      const timeLabel = `${fmt(b.start_time)} – ${fmt(b.end_time)}`;
+      return `<div class="booking-list-item">
+        <div class="bli-main">
+          <div class="bli-cabin">${escapeHtml(CABINS[b.cabin_id - 1] || 'Cabin')}</div>
+          <div class="bli-meta">${dateLabel} · ${timeLabel}</div>
+          <div class="bli-reason">${escapeHtml(b.reason)}</div>
+        </div>
+        <button class="btn-danger" onclick="openCancelModal('${b.id}', ${b.cabin_id}, '${escape('')}', '${escape(b.reason)}', '${b.start_time}', '${b.end_time}')">Cancel</button>
+      </div>`;
+    }).join('');
+  }
+
+  function showToast(msg, type='') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.className = 'toast', 3000);
+  }
+
+  async function logout() {
+    await sb.auth.signOut();
+    window.location.href = 'index.html';
+  }
+
+  // INIT
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+
+    currentUser = session.user;
+
+    const { data: profile } = await sb
+      .from('profiles')
+      .select('*')
+      .eq('id', currentUser.id)
+      .single();
+
+    currentProfile = profile;
+
+    const name = profile?.full_name || currentUser.email.split('@')[0];
+    document.getElementById('nav-user-name').textContent = name;
+    document.getElementById('nav-role-badge').textContent = profile?.role || 'viewer';
+
+    if (profile?.role === 'viewer') {
+      document.getElementById('no-rights-banner').style.display = 'block';
+    }
+
+    updateDateDisplay();
+    renderCabinCards();
+
+    // Real-time updates
+    sb.channel('bookings-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
+        const activeTab = document.querySelector('.tab-panel.active')?.id;
+        if (activeTab === 'tab-book') renderCabinCards();
+        if (activeTab === 'tab-schedule') loadBookings();
+        if (activeTab === 'tab-mybookings') loadMyBookings();
+      })
+      .subscribe();
+  }
+
+  init();
+</script>
+</body>
+</html>
